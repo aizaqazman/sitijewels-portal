@@ -1,0 +1,49 @@
+/* Import Tailwind CSS (v4) */
+@import "tailwindcss";
+
+/* Dark mode dikawal oleh class "dark" pada <html> (bukan ikut tetapan telefon sahaja) */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Warna & font tema SITI JEWELS */
+@theme {
+  /* Rona emas jenama — guna sebagai bg-gold-500, text-gold-600, dsb. */
+  --color-gold-50: #fbf7ea;
+  --color-gold-100: #f5ecc9;
+  --color-gold-200: #ecd893;
+  --color-gold-300: #e1c05a;
+  --color-gold-400: #d4a935;
+  --color-gold-500: #b98d22;
+  --color-gold-600: #96701b;
+  --color-gold-700: #75561a;
+  --color-gold-800: #5e451b;
+  --color-gold-900: #4f3a1b;
+  /* Font utama (Geist) dengan font sistem sebagai sandaran */
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  /* Font serif untuk logo */
+  --font-serif: ui-serif, Georgia, "Times New Roman", serif;
+}
+
+/* Tetapan asas halaman */
+html {
+  /* Elak teks membesar sendiri bila telefon dipusing */
+  -webkit-text-size-adjust: 100%;
+  /* Buang kesan biru bila tekan butang di telefon */
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Warna latar & teks badan halaman (cerah / gelap) */
+body {
+  @apply bg-stone-50 text-stone-900 antialiased dark:bg-neutral-950 dark:text-stone-100;
+}
+
+/* Input nombor: sorok butang naik/turun supaya kemas di telefon */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* Ruang selamat bawah untuk iPhone (bar gesture) */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
