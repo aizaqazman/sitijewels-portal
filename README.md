@@ -48,7 +48,7 @@ Buka http://localhost:3000 dan log masuk dengan akaun admin tadi.
 | Admin | Buka **Urus Pengguna** → tekan **Lulus** → staff boleh login |
 | Staff lupa kata laluan | Admin tekan **Reset** → dapat kata laluan sementara (cth `SJ-k7m2p9q4`) → beri kepada staff → staff tukar di **Profil** |
 | Staff berhenti kerja | Admin tekan **Gantung** → staff terus terkeluar (walaupun masih login) |
-| Setiap pagi | Admin buka **Kemas Kini Harga Emas** → harga semalam sudah terisi, ubah & simpan |
+| Setiap pagi | Admin buka **Upload Harga Emas** → pilih gambar jadual harga (boleh beberapa) → Upload. Staff terus nampak gambar terkini |
 
 **Keselamatan terbina:** kata laluan di-hash (bcrypt) · sesi cookie httpOnly 7 hari · sekat 15 minit selepas 5 cubaan login gagal · semua cubaan login direkod (IP + peranti) · staff tak boleh buka API/halaman admin · admin tak boleh gantung/turunkan akaun sendiri.
 
@@ -80,7 +80,15 @@ src/app/(portal)/              ← FRONTEND: halaman selepas login
 src/components/                ← Sidebar (PortalShell), Logo, ThemeToggle, komponen UI
 ```
 
-## 4. Formula kalkulator ansuran
+## 4. Harga emas (upload gambar)
+
+- Admin upload 1–6 gambar (JPG / PNG / screenshot) bagi setiap kemas kini. Gambar besar dari kamera dikecilkan automatik di telefon admin sebelum dihantar (maks 2000px).
+- Gambar disimpan terus dalam database Neon — tiada storan tambahan perlu disetkan.
+- Staff nampak kemas kini terkini (tarikh hari ini atau sebelum) di **Harga Emas** & dashboard; tekan gambar untuk besarkan dan **Kongsi** ke WhatsApp.
+- Kemas kini lebih lama dari 60 hari dipadam automatik (5 terkini sentiasa disimpan) — ubah di `GOLD_IMAGE_RETENTION_DAYS` dalam `src/lib/constants.ts`.
+- **Jika database awak dicipta sebelum ciri ini**, jalankan `database/migrasi-01-gambar-harga-emas.sql` sekali di Neon SQL Editor.
+
+## 5. Formula kalkulator ansuran
 
 Fail: `src/lib/installment.ts`
 - **Sekali (TOTAL):** caj = harga × kadar%
@@ -89,7 +97,7 @@ Fail: `src/lib/installment.ts`
 
 Contoh: RM 1,000, SPayLater 6 bulan, 1.5% sebulan → caj RM 90 → RM 181.67 / bulan.
 
-## 5. Perkara biasa yang mungkin awak ubah
+## 6. Perkara biasa yang mungkin awak ubah
 
 | Nak ubah | Fail |
 |---|---|

@@ -39,21 +39,29 @@ export type LoginLog = {
   createdAt: string; // Masa cubaan
 };
 
-// Satu baris harga emas
-export type GoldPrice = {
-  priceDate: string; // Tarikh (YYYY-MM-DD)
-  purity: string; // Ketulenan (999 / 916 / 750)
-  sellPrice: number; // Harga jual / gram (RM)
-  buyPrice: number | null; // Harga beli / gram (RM) — boleh kosong
-  updatedAt: string; // Masa dikemas kini
+// Satu gambar jadual harga emas
+export type GoldPriceImage = {
+  id: string; // ID gambar (untuk URL /api/gold-prices/images/[id])
+  width: number | null; // Lebar asal (piksel)
+  height: number | null; // Tinggi asal (piksel)
+  sizeBytes: number; // Saiz fail (bait)
+};
+
+// Satu kemas kini harga emas (boleh ada beberapa gambar)
+export type GoldPricePost = {
+  id: string; // ID kemas kini
+  priceDate: string; // Tarikh harga (YYYY-MM-DD)
+  note: string | null; // Catatan admin (pilihan)
+  createdAt: string; // Masa upload (ISO)
+  createdByName: string | null; // Nama admin yang upload
+  images: GoldPriceImage[]; // Senarai gambar ikut susunan
 };
 
 // Respons API harga emas
 export type GoldPriceResponse = {
-  latestDate: string | null; // Tarikh harga terkini
   today: string; // Tarikh hari ini (waktu Malaysia)
-  latest: GoldPrice[]; // Harga bagi tarikh terkini
-  history: GoldPrice[]; // Sejarah beberapa hari lepas
+  latest: GoldPricePost | null; // Kemas kini terkini (null jika belum ada)
+  history: GoldPricePost[]; // Kemas kini sebelum ini (terkini dahulu)
 };
 
 // Kategori promo

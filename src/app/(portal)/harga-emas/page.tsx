@@ -1,62 +1,42 @@
 // =====================================================================
 // HALAMAN HARGA EMAS HARI INI (/harga-emas)
-// Papar harga terkini, kira anggaran ikut berat, & sejarah 7 hari.
+// Papar gambar jadual harga terkini yang admin upload + sejarah.
 // =====================================================================
 
 // Halaman ini berjalan di browser
 "use client";
 
 // Import hook React
-import { useMemo, useState } from "react";
+import { useState } from "react";
 // Import ikon
-import { RefreshCw } from "lucide-react";
+import { ChevronDown, Images, RefreshCw } from "lucide-react";
 // Import komponen UI
-import { Alert, Badge, Button, Card, Chip, Input, Label, Loading, PageHeader } from "@/components/ui";
+import { Alert, Badge, Button, Card, EmptyState, Loading, PageHeader, cn } from "@/components/ui";
+// Import paparan gambar
+import { GoldImageList, goldImageUrl } from "@/components/GoldImageViewer";
 // Import hook API
 import { useApi } from "@/lib/api-client";
 // Import fungsi format
-import { formatDate, formatDateTime, formatRM } from "@/lib/format";
-// Import fungsi bundar
-import { round2 } from "@/lib/installment";
+import { formatDate, formatDateTime } from "@/lib/format";
 // Import jenis data
 import type { GoldPriceResponse } from "@/lib/types";
 
 // Komponen halaman
 export default function GoldPricePage() {
-  // Ambil harga 7 hari terakhir
-  const { data, error, loading, reload } = useApi<GoldPriceResponse>("/api/gold-prices?days=7");
-  // Berat emas (gram) untuk kalkulator anggaran
-  const [weight, setWeight] = useState("");
-  // Ketulenan dipilih untuk kalkulator
-  const [purity, setPurity] = useState<string | null>(null);
-
-  // Ketulenan aktif: pilihan pengguna atau yang pertama
-  const activePurity = purity ?? data?.latest[0]?.purity ?? null;
-  // Harga bagi ketulenan aktif
-  const activePrice = data?.latest.find((p) => p.purity === activePurity) ?? null;
-  // Berat dalam nombor
-  const grams = Number(weight);
-
-  // Kumpulkan sejarah ikut tarikh (untuk jadual)
-  const historyByDate = useMemo(() => {
-    // Peta: tarikh → senarai harga
-    const map = new Map<string, NonNullable<typeof data>["history"]>();
-    // Ulang setiap harga
-    for (const item of data?.history ?? []) {
-      // Tambah ke tarikh berkaitan
-      map.set(item.priceDate, [...(map.get(item.priceDate) ?? []), item]);
-    }
-    // Tukar kepada array
-    return Array.from(map.entries());
-  }, [data]);
+  // Ambil kemas kini terkini + 9 sebelumnya
+  const { data, error, loading, reload } = useApi<GoldPriceResponse>("/api/gold-prices?limit=10");
+  // ID kemas kini lama yang sedang dibuka dalam bahagian sejarah
+  const [openId, setOpenId] = useState<string | null>(null);
+  // Kemas kini terkini
+  const latest = data?.latest ?? null;
 
   // Paparan
   return (
     <div className="space-y-4">
-      {/* Tajuk halaman + butang muat semula */}
+      {/* Tajuk + butang muat semula */}
       <PageHeader
         title="Harga Emas Hari Ini"
-        subtitle={data?.latestDate ? `Kemas kini: ${formatDate(data.latestDate)}` : undefined}
+        subtitle={latest ? `Kemas kini ${formatDateTime(latest.createdAt)}` : undefined}
         action={
           <Button variant="secondary" onClick={() => reload()} aria-label="Muat semula" className="px-3">
             <RefreshCw className="h-4 w-4" />
@@ -67,120 +47,74 @@ export default function GoldPricePage() {
       {/* Ralat */}
       <Alert type="error">{error}</Alert>
 
-      {/* Loading / tiada data / kandungan */}
+      {/* Loading / tiada data / gambar terkini */}
       {loading && !data ? (
         <Loading />
-      ) : !data || data.latest.length === 0 ? (
-        <Card>
-          <p className="text-sm text-stone-500">Harga belum dikemas kini oleh admin.</p>
-        </Card>
+      ) : !latest ? (
+        <EmptyState title="Harga belum dikemas kini" description="Admin akan upload gambar harga emas di sini." />
       ) : (
         <>
-          {/* Amaran jika harga bukan hari ini */}
-          {data.latestDate !== data.today && <Alert type="error">Harga untuk hari ini belum dikemas kini. Harga di bawah ialah harga terakhir ({formatDate(data.latestDate)}).</Alert>}
+          {/* Amaran jika harga bukan untuk hari ini */}
+          {latest.priceDate !== data?.today && <Alert type="error">Harga hari ini belum dikemas kini. Di bawah ialah harga terakhir ({formatDate(latest.priceDate)}).</Alert>}
 
-          {/* Kad harga setiap ketulenan */}
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {data.latest.map((p) => (
-              <Card key={p.purity} className="border-gold-200 dark:border-gold-900/60">
-                {/* Ketulenan */}
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="font-serif text-2xl font-bold text-gold-600 dark:text-gold-400">{p.purity}</span>
-                  <Badge color="gold">/ gram</Badge>
-                </div>
-                {/* Harga jual & beli */}
-                <div className="grid grid-cols-2 gap-2">
-                  {/* Jual */}
-                  <div>
-                    <p className="text-xs text-stone-500">Harga Jual</p>
-                    <p className="text-lg font-bold">{formatRM(p.sellPrice)}</p>
-                  </div>
-                  {/* Beli semula */}
-                  <div>
-                    <p className="text-xs text-stone-500">Harga Beli</p>
-                    <p className="text-lg font-bold">{formatRM(p.buyPrice)}</p>
-                  </div>
-                </div>
-                {/* Masa kemas kini */}
-                <p className="mt-2 text-[11px] text-stone-400">Dikemas kini {formatDateTime(p.updatedAt)}</p>
-              </Card>
-            ))}
+          {/* Maklumat tarikh & catatan */}
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Tarikh harga */}
+            <Badge color={latest.priceDate === data?.today ? "green" : "orange"}>{formatDate(latest.priceDate)}</Badge>
+            {/* Bilangan gambar */}
+            <span className="text-xs text-stone-500">{latest.images.length} gambar · tekan untuk besarkan</span>
           </div>
+          {/* Catatan admin */}
+          {latest.note && <Card className="border-gold-200 bg-gold-50 text-sm dark:border-gold-900/60 dark:bg-gold-900/20">{latest.note}</Card>}
 
-          {/* Kalkulator anggaran ikut berat */}
-          <Card>
-            {/* Tajuk */}
-            <h2 className="mb-3 font-semibold">Kira Anggaran Ikut Berat</h2>
-            {/* Pilih ketulenan */}
-            <div className="mb-3 flex flex-wrap gap-2">
-              {data.latest.map((p) => (
-                <Chip key={p.purity} active={activePurity === p.purity} onClick={() => setPurity(p.purity)}>
-                  {p.purity}
-                </Chip>
-              ))}
-            </div>
-            {/* Input berat */}
-            <Label htmlFor="weight">Berat (gram)</Label>
-            <Input id="weight" type="number" inputMode="decimal" step="0.01" min="0" placeholder="cth: 5.25" value={weight} onChange={(e) => setWeight(e.target.value)} />
-            {/* Hasil anggaran */}
-            {activePrice && grams > 0 && (
-              <div className="mt-3 grid grid-cols-2 gap-3 rounded-xl bg-gold-50 p-3 dark:bg-gold-900/20">
-                {/* Anggaran harga jual */}
-                <div>
-                  <p className="text-xs text-stone-500">Anggaran Jual</p>
-                  <p className="text-lg font-bold">{formatRM(round2(grams * activePrice.sellPrice))}</p>
-                </div>
-                {/* Anggaran harga beli */}
-                <div>
-                  <p className="text-xs text-stone-500">Anggaran Beli</p>
-                  <p className="text-lg font-bold">{activePrice.buyPrice ? formatRM(round2(grams * activePrice.buyPrice)) : "—"}</p>
-                </div>
-              </div>
-            )}
-            {/* Nota */}
-            <p className="mt-2 text-xs text-stone-400">*Anggaran sahaja, belum termasuk upah / caj lain.</p>
-          </Card>
-
-          {/* Sejarah harga */}
-          {historyByDate.length > 1 && (
-            <Card>
-              {/* Tajuk */}
-              <h2 className="mb-3 font-semibold">Sejarah Harga (Jual / gram)</h2>
-              {/* Jadual boleh scroll ke tepi di telefon */}
-              <div className="-mx-4 overflow-x-auto px-4">
-                <table className="w-full min-w-[320px] text-sm">
-                  {/* Kepala jadual */}
-                  <thead>
-                    <tr className="border-b border-stone-200 text-left text-xs text-stone-500 dark:border-neutral-800">
-                      <th className="py-2 pr-3">Tarikh</th>
-                      {/* Lajur bagi setiap ketulenan terkini */}
-                      {data.latest.map((p) => (
-                        <th key={p.purity} className="py-2 pr-3 text-right">
-                          {p.purity}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  {/* Isi jadual */}
-                  <tbody>
-                    {historyByDate.map(([date, items]) => (
-                      <tr key={date} className="border-b border-stone-100 last:border-0 dark:border-neutral-800">
-                        {/* Tarikh */}
-                        <td className="py-2 pr-3 whitespace-nowrap">{formatDate(date)}</td>
-                        {/* Harga setiap ketulenan */}
-                        {data.latest.map((p) => (
-                          <td key={p.purity} className="py-2 pr-3 text-right font-medium whitespace-nowrap">
-                            {formatRM(items.find((i) => i.purity === p.purity)?.sellPrice ?? null)}
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </Card>
-          )}
+          {/* Gambar-gambar harga terkini */}
+          <GoldImageList images={latest.images} priceDate={latest.priceDate} />
         </>
+      )}
+
+      {/* Sejarah kemas kini sebelum ini */}
+      {data && data.history.length > 0 && (
+        <section className="pt-2">
+          {/* Tajuk */}
+          <h2 className="mb-2 font-semibold">Harga Sebelum Ini</h2>
+          {/* Senarai */}
+          <div className="space-y-2">
+            {data.history.map((post) => {
+              // Adakah sedang dibuka?
+              const open = openId === post.id;
+              // Pulangkan satu kad sejarah
+              return (
+                <Card key={post.id} className="p-0">
+                  {/* Baris tajuk (tekan untuk buka / tutup) */}
+                  <button type="button" onClick={() => setOpenId(open ? null : post.id)} className="flex w-full items-center gap-3 p-3 text-left">
+                    {/* Gambar kecil pertama */}
+                    {post.images[0] ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={goldImageUrl(post.images[0].id)} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" loading="lazy" />
+                    ) : (
+                      <Images className="h-12 w-12 shrink-0 p-3 text-stone-400" />
+                    )}
+                    {/* Tarikh & bilangan gambar */}
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold">{formatDate(post.priceDate)}</p>
+                      <p className="truncate text-xs text-stone-500">
+                        {post.images.length} gambar{post.note ? ` · ${post.note}` : ""}
+                      </p>
+                    </div>
+                    {/* Anak panah */}
+                    <ChevronDown className={cn("h-5 w-5 shrink-0 text-stone-400 transition", open && "rotate-180")} />
+                  </button>
+                  {/* Gambar penuh bila dibuka */}
+                  {open && (
+                    <div className="border-t border-stone-100 p-3 dark:border-neutral-800">
+                      <GoldImageList images={post.images} priceDate={post.priceDate} />
+                    </div>
+                  )}
+                </Card>
+              );
+            })}
+          </div>
+        </section>
       )}
     </div>
   );

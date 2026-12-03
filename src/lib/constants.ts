@@ -12,8 +12,20 @@ export const OUTLETS = [
   "Gelang Patah", // Outlet Gelang Patah
 ] as const; // "as const" supaya senarai ini tidak boleh diubah
 
-// Ketulenan emas default yang muncul dalam borang admin harga emas
-export const DEFAULT_PURITIES = ["999", "916", "750"] as const;
+// Bilangan maksimum gambar bagi setiap kemas kini harga emas
+export const MAX_GOLD_IMAGES = 6;
+
+// Saiz maksimum SATU gambar selepas dimampatkan (2 MB)
+export const MAX_GOLD_IMAGE_BYTES = 2 * 1024 * 1024;
+
+// Jumlah saiz maksimum semua gambar dalam satu upload (Vercel hadkan ~4.5 MB setiap request)
+export const MAX_GOLD_UPLOAD_BYTES = 4 * 1024 * 1024;
+
+// Sisi terpanjang gambar (piksel) selepas dimampatkan di telefon admin
+export const GOLD_IMAGE_MAX_DIMENSION = 2000;
+
+// Kemas kini harga lebih lama daripada bilangan hari ini dipadam automatik (jimat storan database)
+export const GOLD_IMAGE_RETENTION_DAYS = 60;
 
 // Pengguna dianggap "online" jika aktif dalam tempoh minit ini
 export const ONLINE_WINDOW_MINUTES = 5;

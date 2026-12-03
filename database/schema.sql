@@ -48,19 +48,37 @@ CREATE INDEX IF NOT EXISTS idx_login_logs_created ON login_logs (created_at DESC
 CREATE INDEX IF NOT EXISTS idx_login_logs_email_created ON login_logs (email, created_at DESC);
 
 -- ---------------------------------------------------------------------
--- JADUAL 3: gold_prices — harga emas harian yang admin masukkan
+-- JADUAL 3a: gold_price_posts — satu "kemas kini harga" oleh admin
+-- (setiap kemas kini boleh ada beberapa gambar jadual harga)
 -- ---------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS gold_prices (
-  id          SERIAL PRIMARY KEY,                                        -- ID rekod
+CREATE TABLE IF NOT EXISTS gold_price_posts (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),                -- ID unik kemas kini
   price_date  DATE NOT NULL,                                             -- Tarikh harga ini berkuat kuasa
-  purity      TEXT NOT NULL,                                             -- Ketulenan emas (contoh: 999, 916, 750)
-  sell_price  NUMERIC(12, 2) NOT NULL,                                   -- Harga JUAL kedai seunit gram (RM)
-  buy_price   NUMERIC(12, 2),                                            -- Harga BELI semula seunit gram (RM, pilihan)
-  sort_order  INT NOT NULL DEFAULT 0,                                    -- Susunan paparan
-  updated_by  UUID REFERENCES users(id) ON DELETE SET NULL,              -- Admin yang kemas kini
-  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),                        -- Masa dikemas kini
-  UNIQUE (price_date, purity)                                            -- Satu ketulenan hanya sekali untuk setiap tarikh
+  note        TEXT,                                                      -- Catatan ringkas (pilihan), cth "Harga naik RM3"
+  created_by  UUID REFERENCES users(id) ON DELETE SET NULL,              -- Admin yang upload
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()                         -- Masa upload
 );
+
+-- Index supaya carian kemas kini terkini lebih laju
+CREATE INDEX IF NOT EXISTS idx_gold_price_posts_created ON gold_price_posts (created_at DESC);
+
+-- ---------------------------------------------------------------------
+-- JADUAL 3b: gold_price_images — fail gambar bagi setiap kemas kini
+-- Gambar disimpan terus dalam database (tak perlu storan lain).
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS gold_price_images (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),                -- ID unik gambar (digunakan dalam URL)
+  post_id     UUID NOT NULL REFERENCES gold_price_posts(id) ON DELETE CASCADE, -- Kemas kini pemilik (padam post = padam gambar)
+  sort_order  INT NOT NULL DEFAULT 0,                                    -- Susunan paparan
+  mime_type   TEXT NOT NULL,                                             -- Jenis fail: image/jpeg, image/png, image/webp
+  width       INT,                                                       -- Lebar gambar (piksel) untuk susun atur
+  height      INT,                                                       -- Tinggi gambar (piksel) untuk susun atur
+  size_bytes  INT NOT NULL,                                              -- Saiz fail (bait)
+  data        BYTEA NOT NULL                                             -- Kandungan fail gambar
+);
+
+-- Index supaya gambar bagi satu post diambil dengan pantas
+CREATE INDEX IF NOT EXISTS idx_gold_price_images_post ON gold_price_images (post_id, sort_order);
 
 -- ---------------------------------------------------------------------
 -- JADUAL 4: promos — berita & promosi marketing

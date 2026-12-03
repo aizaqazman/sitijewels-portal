@@ -18,7 +18,9 @@ import { useUser } from "@/components/UserContext";
 // Import hook API
 import { useApi } from "@/lib/api-client";
 // Import fungsi format
-import { formatDate, formatRM } from "@/lib/format";
+import { formatDate } from "@/lib/format";
+// Import fungsi URL gambar harga emas
+import { goldImageUrl } from "@/components/GoldImageViewer";
 // Import jenis data
 import type { AdminUserRow, GoldPriceResponse, Promo } from "@/lib/types";
 
@@ -40,8 +42,10 @@ function greeting(): string {
 export default function DashboardPage() {
   // Pengguna semasa
   const { user } = useUser();
-  // Ambil harga emas (1 hari cukup untuk ringkasan)
-  const gold = useApi<GoldPriceResponse>("/api/gold-prices?days=1");
+  // Ambil kemas kini harga emas terkini sahaja
+  const gold = useApi<GoldPriceResponse>("/api/gold-prices?limit=1");
+  // Kemas kini harga terkini (null jika belum ada)
+  const latestGold = gold.data?.latest ?? null;
   // Ambil promo aktif
   const promos = useApi<{ promos: Promo[] }>("/api/promos");
   // Admin sahaja: ambil ringkasan pengguna (null = tidak panggil untuk staff)
@@ -79,33 +83,35 @@ export default function DashboardPage() {
             <Coins className="h-5 w-5 text-gold-500" /> Harga Emas
           </h2>
           {/* Tarikh harga */}
-          {gold.data?.latestDate && <Badge color={gold.data.latestDate === gold.data.today ? "green" : "orange"}>{formatDate(gold.data.latestDate)}</Badge>}
+          {latestGold && <Badge color={latestGold.priceDate === gold.data?.today ? "green" : "orange"}>{formatDate(latestGold.priceDate)}</Badge>}
         </div>
-        {/* Kandungan: loading / tiada data / senarai harga */}
+        {/* Kandungan: loading / tiada data / gambar pertama */}
         {gold.loading ? (
           <Loading />
-        ) : !gold.data || gold.data.latest.length === 0 ? (
+        ) : !latestGold || latestGold.images.length === 0 ? (
           <p className="text-sm text-stone-500">Harga belum dikemas kini oleh admin.</p>
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {/* Satu kotak bagi setiap ketulenan */}
-            {gold.data.latest.map((p) => (
-              <div key={p.purity} className="rounded-xl bg-white/80 p-3 dark:bg-neutral-800/60">
-                {/* Ketulenan */}
-                <p className="text-xs font-semibold text-gold-700 dark:text-gold-300">Emas {p.purity}</p>
-                {/* Harga jual */}
-                <p className="text-lg font-bold">{formatRM(p.sellPrice)}</p>
-                {/* Unit */}
-                <p className="text-[11px] text-stone-500">segram (jual)</p>
-              </div>
-            ))}
-          </div>
+          <Link href="/harga-emas" className="block">
+            {/* Gambar pertama sebagai pratonton (tekan untuk ke halaman penuh) */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={goldImageUrl(latestGold.images[0].id)} // URL gambar
+              alt={`Harga emas ${latestGold.priceDate}`} // Teks alternatif
+              width={latestGold.images[0].width ?? undefined} // Lebar asal
+              height={latestGold.images[0].height ?? undefined} // Tinggi asal
+              className="h-auto w-full rounded-xl border border-gold-100 bg-white dark:border-gold-900/40" // Gaya
+            />
+            {/* Bilangan gambar lain */}
+            {latestGold.images.length > 1 && <p className="mt-2 text-xs text-stone-500">+{latestGold.images.length - 1} gambar lagi</p>}
+          </Link>
         )}
+        {/* Catatan admin (jika ada) */}
+        {latestGold?.note && <p className="mt-2 text-sm">{latestGold.note}</p>}
         {/* Amaran jika harga bukan untuk hari ini */}
-        {gold.data?.latestDate && gold.data.latestDate !== gold.data.today && <p className="mt-2 text-xs text-orange-600">Harga hari ini belum dikemas kini — ini harga terakhir.</p>}
+        {latestGold && latestGold.priceDate !== gold.data?.today && <p className="mt-2 text-xs text-orange-600">Harga hari ini belum dikemas kini — ini harga terakhir.</p>}
         {/* Pautan ke halaman penuh */}
         <Link href="/harga-emas" className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-gold-600 dark:text-gold-400">
-          Lihat penuh <ArrowRight className="h-4 w-4" />
+          Lihat semua gambar <ArrowRight className="h-4 w-4" />
         </Link>
       </Card>
 

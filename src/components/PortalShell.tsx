@@ -18,6 +18,7 @@ import {
   Calculator, // Kalkulator
   Coins, // Emas
   History, // Log
+  ImageUp, // Upload gambar
   Home, // Utama
   LogOut, // Keluar
   Megaphone, // Promo
@@ -58,7 +59,7 @@ const MAIN_NAV: NavItem[] = [
 const ADMIN_NAV: NavItem[] = [
   { href: "/admin/pengguna", label: "Urus Pengguna", short: "Pengguna", icon: Users }, // Lulus / gantung staff
   { href: "/admin/log-masuk", label: "Log Masuk & Online", short: "Log", icon: History }, // Siapa login
-  { href: "/admin/harga-emas", label: "Kemas Kini Harga Emas", short: "Harga", icon: Coins }, // Set harga
+  { href: "/admin/harga-emas", label: "Upload Harga Emas", short: "Harga", icon: ImageUp }, // Upload gambar harga
   { href: "/admin/promosi", label: "Urus Promo / Berita", short: "Promo", icon: Megaphone }, // Urus promo
   { href: "/admin/ansuran", label: "Kadar Ansuran", short: "Kadar", icon: Percent }, // Set kadar
 ];

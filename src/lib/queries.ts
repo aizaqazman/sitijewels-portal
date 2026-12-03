@@ -9,50 +9,52 @@ import { db } from "./db";
 // Import tarikh hari ini (waktu Malaysia)
 import { todayMY } from "./format";
 // Import jenis data
-import type { GoldPrice, GoldPriceResponse, InstallmentProvider, Promo, PromoCategory, RateType, InstallmentType } from "./types";
+import type { GoldPricePost, GoldPriceResponse, InstallmentProvider, Promo, PromoCategory, RateType, InstallmentType } from "./types";
 
 // ------------------------------- HARGA EMAS -------------------------------
 
-// Bentuk baris harga emas dari database
-type GoldRow = { price_date: string; purity: string; sell_price: number; buy_price: number | null; updated_at: string | Date };
+// Bentuk baris kemas kini (post) dari database
+type GoldPostRow = { id: string; price_date: string; note: string | null; created_at: string | Date; created_by_name: string | null };
+// Bentuk baris maklumat gambar (TANPA data fail supaya ringan)
+type GoldImageRow = { id: string; post_id: string; width: number | null; height: number | null; size_bytes: number };
 
-// Tukar baris database kepada objek GoldPrice
-function mapGold(row: GoldRow): GoldPrice {
-  // Pulangkan objek dengan nama medan camelCase
-  return {
-    priceDate: row.price_date, // Tarikh
-    purity: row.purity, // Ketulenan
-    sellPrice: Number(row.sell_price), // Harga jual
-    buyPrice: row.buy_price === null ? null : Number(row.buy_price), // Harga beli
-    updatedAt: new Date(row.updated_at).toISOString(), // Masa kemas kini
-  };
-}
-
-// Dapatkan harga emas terkini + sejarah beberapa hari
-export async function getGoldPrices(days = 7): Promise<GoldPriceResponse> {
-  // Tarikh hari ini
+// Dapatkan senarai kemas kini harga emas beserta maklumat gambar
+export async function getGoldPricePosts(options: { limit: number; includeFuture: boolean }): Promise<GoldPriceResponse> {
+  // Tarikh hari ini (waktu Malaysia)
   const today = todayMY();
-  // Ambil semua harga bagi N tarikh terkini (tidak termasuk tarikh masa depan)
-  const rows = (await db()`
-    SELECT price_date::text AS price_date, purity, sell_price::float8 AS sell_price,
-           buy_price::float8 AS buy_price, updated_at
-    FROM gold_prices
-    WHERE price_date IN (
-      SELECT DISTINCT price_date FROM gold_prices
-      WHERE price_date <= ${today}::date
-      ORDER BY price_date DESC
-      LIMIT ${days}
-    )
-    ORDER BY price_date DESC, sort_order ASC, purity DESC
-  `) as GoldRow[];
-  // Tukar semua baris
-  const history = rows.map(mapGold);
-  // Tarikh paling baru (baris pertama kerana disusun menurun)
-  const latestDate = history[0]?.priceDate ?? null;
-  // Tapis harga bagi tarikh terkini sahaja
-  const latest = history.filter((item) => item.priceDate === latestDate);
-  // Pulangkan semua
-  return { latestDate, today, latest, history };
+  // Ambil kemas kini terkini; staff tidak nampak tarikh masa depan
+  const posts = (await db()`
+    SELECT p.id, p.price_date::text AS price_date, p.note, p.created_at, u.name AS created_by_name
+    FROM gold_price_posts p
+    LEFT JOIN users u ON u.id = p.created_by
+    WHERE (${options.includeFuture}::boolean OR p.price_date <= ${today}::date)
+    ORDER BY p.price_date DESC, p.created_at DESC
+    LIMIT ${options.limit}
+  `) as GoldPostRow[];
+  // Senarai ID post untuk ambil gambar sekali gus
+  const ids = posts.map((p) => p.id);
+  // Ambil maklumat gambar (tanpa kandungan fail) bagi semua post tersebut
+  const images = ids.length
+    ? ((await db()`
+        SELECT id, post_id, width, height, size_bytes
+        FROM gold_price_images
+        WHERE post_id = ANY(${ids}::uuid[])
+        ORDER BY sort_order ASC
+      `) as GoldImageRow[])
+    : [];
+  // Gabungkan gambar ke dalam post masing-masing
+  const mapped: GoldPricePost[] = posts.map((p) => ({
+    id: p.id, // ID post
+    priceDate: p.price_date, // Tarikh harga
+    note: p.note, // Catatan
+    createdAt: new Date(p.created_at).toISOString(), // Masa upload
+    createdByName: p.created_by_name, // Nama admin
+    images: images
+      .filter((img) => img.post_id === p.id) // Gambar milik post ini sahaja
+      .map((img) => ({ id: img.id, width: img.width, height: img.height, sizeBytes: Number(img.size_bytes) })), // Format frontend
+  }));
+  // Post pertama = terkini; selebihnya = sejarah
+  return { today, latest: mapped[0] ?? null, history: mapped.slice(1) };
 }
 
 // --------------------------------- PROMO ---------------------------------
